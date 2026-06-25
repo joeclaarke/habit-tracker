@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Habits">
+<meta name="theme-color" content="#0f1115">
+<title>Habit Tracker</title>
+<style>
+  :root{
+    --bg:#0f1115;
+    --surface:#171a21;
+    --surface-2:#1e222b;
+    --border:#272c37;
+    --text:#e8eaf0;
+    --muted:#868d9c;
+    --accent:#4ade80;
+    --danger:#f87171;
+    --radius:14px;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:15px; line-height:1.4;
+    padding:max(14px,env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));
+    max-width:760px; margin:0 auto;
+    -webkit-font-smoothing:antialiased;
+    touch-action:manipulation;
+  }
+  button{ font-family:inherit; }
+
+  /* Header */
+  header{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px; }
+  .title{ font-size:22px; font-weight:700; letter-spacing:-.01em; }
+  .title small{ display:block; font-size:12px; font-weight:500; color:var(--muted); letter-spacing:.02em; margin-top:2px; }
+  .monthnav{ display:flex; align-items:center; gap:8px; }
+  .monthlabel{ min-width:108px; text-align:center; font-weight:600; font-size:15px; }
+  .right{ display:flex; align-items:center; gap:8px; }
+  .syncdot{ width:9px; height:9px; border-radius:50%; background:#6b7280; flex:none; transition:background .2s; }
+  .syncdot.synced{ background:var(--accent); }
+  .syncdot.error{ background:var(--danger); }
+  .syncdot.connecting{ background:#facc15; }
+  .iconbtn{
+    background:var(--surface); border:1px solid var(--border); color:var(--text);
+    width:40px; height:40px; border-radius:11px; font-size:19px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; line-height:1; transition:transform .1s, background .15s;
+  }
+  .iconbtn:hover{ background:var(--surface-2); }
+  .iconbtn:active{ transform:scale(.93); }
+
+  /* Stats */
+  .statscard{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px 16px; margin-bottom:14px; display:flex; align-items:center; gap:16px; }
+  .stat-pct{ font-size:30px; font-weight:700; letter-spacing:-.02em; line-height:1; min-width:74px; }
+  .stat-right{ flex:1; }
+  .stat-label{ font-size:12.5px; color:var(--muted); margin-bottom:7px; }
+  .bar{ height:8px; background:var(--surface-2); border-radius:99px; overflow:hidden; }
+  .bar-fill{ height:100%; width:0%; background:var(--accent); border-radius:99px; transition:width .35s ease; }
+
+  /* Grid */
+  .gridcard{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:auto; max-height:calc(100dvh - 230px); -webkit-overflow-scrolling:touch; }
+  table.grid{ border-collapse:separate; border-spacing:0; width:100%; }
+  .grid th,.grid td{ border-bottom:1px solid var(--border); }
+  .grid tr:last-child th,.grid tr:last-child td{ border-bottom:none; }
+  thead th{ position:sticky; top:0; z-index:3; background:var(--surface); padding:10px 6px; }
+  thead .corner{ position:sticky; left:0; z-index:4; }
+  .corner{ text-align:left; padding-left:12px !important; color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; min-width:62px; }
+  .habit-h{ text-align:center; min-width:54px; vertical-align:middle; }
+  .habit-name{ font-size:12.5px; font-weight:600; line-height:1.2; }
+  .streak{ font-size:11px; color:var(--muted); margin-top:3px; height:14px; }
+  .streak .nostreak{ opacity:.5; }
+  tbody .daycell{ position:sticky; left:0; z-index:2; background:var(--surface); text-align:left; padding:0 8px 0 12px; min-width:62px; height:44px; }
+  .dnum{ font-weight:600; font-size:15px; }
+  .dwd{ font-size:11px; color:var(--muted); margin-left:6px; }
+  .daycell.weekend .dnum{ color:var(--muted); }
+  .grid td.cell{ text-align:center; padding:6px; }
+  .check{ width:30px; height:30px; border-radius:9px; border:2px solid var(--border); background:var(--surface-2); display:block; margin:0 auto; cursor:pointer; position:relative; transition:transform .1s ease, background .12s, border-color .12s; }
+  .check:hover{ border-color:var(--muted); }
+  .check.done{ background:var(--accent); border-color:var(--accent); }
+  .check.done::after{ content:''; position:absolute; left:9px; top:4.5px; width:6px; height:11px; border:solid #0b0d11; border-width:0 2.6px 2.6px 0; transform:rotate(45deg); }
+  .check:active{ transform:scale(.86); }
+  tr.today .daycell{ background:color-mix(in srgb, var(--accent) 13%, var(--surface)); box-shadow:inset 3px 0 0 var(--accent); }
+  tr.today td.cell{ background:color-mix(in srgb, var(--accent) 7%, transparent); }
+  td.future .check{ opacity:.55; }
+  .hint{ color:var(--muted); font-size:12.5px; text-align:center; margin:12px 4px 0; }
+
+  /* Settings overlay */
+  .overlay{ position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:flex-end; justify-content:center; z-index:50; }
+  .overlay.hidden{ display:none; }
+  .panel{ background:var(--surface); width:100%; max-width:520px; max-height:90dvh; overflow:auto; border:1px solid var(--border); border-radius:18px 18px 0 0; padding:16px 18px 28px; }
+  @media(min-width:560px){ .overlay{ align-items:center; } .panel{ border-radius:18px; } }
+  .panel-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .panel-head h2{ font-size:18px; margin:0; }
+  .panel h3{ font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:20px 0 8px; }
+  .done-btn{ background:var(--accent); color:#0b0d11; border:none; border-radius:10px; padding:8px 16px; font-weight:600; cursor:pointer; }
+  #habitList{ list-style:none; margin:0; padding:0; }
+  .habit-item{ display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--border); }
+  .reorder{ display:flex; flex-direction:column; gap:3px; }
+  .reorder button{ width:26px; height:18px; padding:0; font-size:11px; line-height:1; background:var(--surface-2); border:1px solid var(--border); color:var(--text); border-radius:6px; cursor:pointer; }
+  .reorder button:disabled{ opacity:.3; cursor:default; }
+  .rename{ flex:1; background:var(--surface-2); border:1px solid var(--border); color:var(--text); border-radius:9px; padding:9px 11px; font-size:15px; min-width:0; }
+  .del{ width:34px; height:34px; flex:none; background:transparent; border:1px solid var(--border); color:var(--danger); border-radius:9px; font-size:15px; cursor:pointer; }
+  .del:hover{ background:color-mix(in srgb, var(--danger) 14%, transparent); }
+  .addrow{ display:flex; gap:8px; margin-top:10px; }
+  #newHabit{ flex:1; background:var(--surface-2); border:1px solid var(--border); color:var(--text); border-radius:10px; padding:10px 12px; font-size:15px; min-width:0; }
+  .primary{ background:var(--accent); color:#0b0d11; border:none; border-radius:10px; padding:10px 16px; font-weight:600; cursor:pointer; flex:none; }
+  .swatches{ display:flex; gap:12px; }
+  .swatch{ width:30px; height:30px; border-radius:50%; border:none; cursor:pointer; outline:2px solid transparent; outline-offset:2px; }
+  .swatch.sel{ outline-color:var(--text); }
+  .btnrow{ display:flex; gap:8px; flex-wrap:wrap; }
+  .ghost{ background:var(--surface-2); border:1px solid var(--border); color:var(--text); border-radius:10px; padding:10px 16px; cursor:pointer; }
+  .ghost:hover{ background:var(--border); }
+  .danger-btn{ background:transparent; border:1px solid var(--danger); color:var(--danger); border-radius:10px; padding:10px 16px; cursor:pointer; }
+  .panel .note{ color:var(--muted); font-size:12.5px; margin:0 0 10px; }
+
+  /* Sync section */
+  .syncstatus{ display:flex; align-items:center; gap:8px; font-size:13.5px; margin-bottom:10px; }
+  .syncstatus .dot{ width:9px; height:9px; border-radius:50%; background:#6b7280; }
+  .syncstatus.synced .dot{ background:var(--accent); }
+  .syncstatus.error .dot{ background:var(--danger); }
+  .syncstatus.connecting .dot{ background:#facc15; }
+  .coderow{ display:flex; gap:8px; align-items:center; }
+  .codefield{ flex:1; background:var(--surface-2); border:1px solid var(--border); color:var(--text); border-radius:10px; padding:10px 12px; font-size:13px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; min-width:0; letter-spacing:.02em; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="title">Habits<small id="todayLabel">—</small></div>
+    <div class="monthnav">
+      <button class="iconbtn" id="prevMonth" aria-label="Previous month">‹</button>
+      <div class="monthlabel" id="monthLabel">—</div>
+      <button class="iconbtn" id="nextMonth" aria-label="Next month">›</button>
+    </div>
+    <div class="right">
+      <span class="syncdot" id="syncDot" title="Local only"></span>
+      <button class="iconbtn" id="settingsBtn" aria-label="Settings">⚙</button>
+    </div>
+  </header>
+
+  <section class="statscard">
+    <div class="stat-pct" id="pctValue">0%</div>
+    <div class="stat-right">
+      <div class="stat-label">complete this month · <span id="pctSub">0 of 0</span></div>
+      <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+    </div>
+  </section>
+
+  <div class="gridcard">
+    <table class="grid">
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <p class="hint">Tap a box to mark it done. Tap ⚙ to edit habits or sync your devices.</p>
+
+  <!-- Settings -->
+  <div class="overlay hidden" id="overlay">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Settings</h2>
+        <button class="done-btn" id="closePanel">Done</button>
+      </div>
+
+      <h3>Your habits</h3>
+      <ul id="habitList"></ul>
+      <div class="addrow">
+        <input id="newHabit" placeholder="Add a habit…" maxlength="40">
+        <button class="primary" id="addHabit">Add</button>
+      </div>
+
+      <h3>Sync across devices</h3>
+      <div class="syncstatus" id="syncStatus"><span class="dot"></span><span id="syncStatusText">Local only</span></div>
+      <p class="note">To see the same habits on another device, open this same link there and enter the sync code below.</p>
+      <div class="coderow">
+        <input class="codefield" id="syncCode" readonly>
+        <button class="ghost" id="copyCode">Copy</button>
+      </div>
+      <div class="addrow">
+        <input id="pairCode" class="codefield" placeholder="Paste a code to pair this device">
+        <button class="primary" id="usePair">Use</button>
+      </div>
+
+      <h3>Accent colour</h3>
+      <div class="swatches" id="swatches"></div>
+
+      <h3>Backup</h3>
+      <p class="note">A local copy is always kept on this device. You can also export a file as a manual backup.</p>
+      <div class="btnrow">
+        <button class="ghost" id="exportBtn">Export backup</button>
+        <button class="ghost" id="importBtn">Import backup</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+
+      <h3>Reset</h3>
+      <div class="btnrow">
+        <button class="danger-btn" id="resetMonth">Clear this month</button>
+      </div>
+    </div>
+  </div>
+
+<!-- ============================ CORE APP (works offline) ============================ -->
+<script>
+window.HabitSync = (function(){
+  "use strict";
+  var STORAGE_KEY = "habitTracker.v1";
+  var SYNCID_KEY  = "habitTracker.syncId";
+  var DEFAULT_HABITS = ["Gym","Diet","Client Acquisition","Read / Journal","Meditate"];
+  var ACCENTS = ["#4ade80","#38bdf8","#a78bfa","#fb923c","#f472b6","#facc15"];
+  var WD = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  var MO = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+  function uid(){ return Math.random().toString(36).slice(2,9); }
+  function randId(n){ var s="abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", o=""; for(var i=0;i<n;i++) o+=s.charAt(Math.floor(Math.random()*s.length)); return o; }
+  function pad(n){ return (n<10?"0":"")+n; }
+  function dateStr(y,m,d){ return y+"-"+pad(m+1)+"-"+pad(d); }
+  function daysInMonth(y,m){ return new Date(y,m+1,0).getDate(); }
+  function todayObj(){ var d=new Date(); d.setHours(0,0,0,0); return d; }
+  function todayStr(){ var d=new Date(); return dateStr(d.getFullYear(),d.getMonth(),d.getDate()); }
+
+  function defaultState(){
+    return { version:1, accent:ACCENTS[0], habits:DEFAULT_HABITS.map(function(n){ return {id:uid(),name:n}; }), checks:{} };
+  }
+  function load(){
+    try{
+      var raw=localStorage.getItem(STORAGE_KEY);
+      if(!raw) return defaultState();
+      var s=JSON.parse(raw);
+      if(!s||!Array.isArray(s.habits)||s.habits.length===0) return defaultState();
+      if(!s.checks||typeof s.checks!=="object") s.checks={};
+      if(!s.accent) s.accent=ACCENTS[0];
+      return s;
+    }catch(e){ return defaultState(); }
+  }
+
+  var changeCbs=[], syncIdChangeCb=null, applyingRemote=false;
+  var sync={ enabled:false, connected:false, error:null };
+
+  function persistLocal(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){} }
+  function save(){ persistLocal(); if(!applyingRemote){ for(var i=0;i<changeCbs.length;i++){ try{ changeCbs[i](state); }catch(e){} } } }
+
+  var state = load();
+  var view = (function(){ var d=new Date(); return {y:d.getFullYear(), m:d.getMonth()}; })();
+
+  function getSyncId(){ var id=null; try{ id=localStorage.getItem(SYNCID_KEY); }catch(e){} if(!id){ id=randId(22); try{ localStorage.setItem(SYNCID_KEY,id); }catch(e){} } return id; }
+  function setSyncId(id){ id=String(id||"").trim(); if(!id) return; try{ localStorage.setItem(SYNCID_KEY,id); }catch(e){} renderSyncUI(); if(syncIdChangeCb) syncIdChangeCb(id); }
+
+  function isChecked(ds,hid){ return !!(state.checks[ds] && state.checks[ds][hid]); }
+  function toggle(ds,hid){
+    if(!state.checks[ds]) state.checks[ds]={};
+    if(state.checks[ds][hid]){ delete state.checks[ds][hid]; if(Object.keys(state.checks[ds]).length===0) delete state.checks[ds]; }
+    else state.checks[ds][hid]=true;
+    save();
+  }
+  function streak(hid){
+    var d=todayObj(), s=dateStr(d.getFullYear(),d.getMonth(),d.getDate());
+    if(!isChecked(s,hid)) d.setDate(d.getDate()-1);
+    var count=0;
+    while(true){ var ds=dateStr(d.getFullYear(),d.getMonth(),d.getDate()); if(isChecked(ds,hid)){ count++; d.setDate(d.getDate()-1); } else break; }
+    return count;
+  }
+  function monthStats(){
+    var dim=daysInMonth(view.y,view.m), t=todayObj();
+    var isCurrent=(view.y===t.getFullYear()&&view.m===t.getMonth());
+    var isFuture=(view.y>t.getFullYear()||(view.y===t.getFullYear()&&view.m>t.getMonth()));
+    var lastDay=isFuture?0:(isCurrent?t.getDate():dim);
+    var done=0, possible=state.habits.length*lastDay;
+    for(var day=1; day<=lastDay; day++){ var ds=dateStr(view.y,view.m,day); for(var i=0;i<state.habits.length;i++){ if(isChecked(ds,state.habits[i].id)) done++; } }
+    return { done:done, possible:possible, pct: possible>0?Math.round(done/possible*100):0 };
+  }
+
+  function render(){
+    document.documentElement.style.setProperty("--accent", state.accent);
+    document.getElementById("monthLabel").textContent = MO[view.m]+" "+view.y;
+    var td=todayObj();
+    document.getElementById("todayLabel").textContent = WD[td.getDay()]+", "+MO[td.getMonth()].slice(0,3)+" "+td.getDate();
+
+    var st=monthStats();
+    document.getElementById("pctValue").textContent=st.pct+"%";
+    document.getElementById("pctSub").textContent=st.done+" of "+st.possible;
+    document.getElementById("barFill").style.width=st.pct+"%";
+
+    var thead=document.getElementById("thead"), tbody=document.getElementById("tbody");
+    thead.innerHTML=""; tbody.innerHTML="";
+
+    var htr=document.createElement("tr");
+    var corner=document.createElement("th"); corner.className="corner"; corner.textContent=MO[view.m].slice(0,3);
+    htr.appendChild(corner);
+    state.habits.forEach(function(h){
+      var th=document.createElement("th"); th.className="habit-h";
+      var nm=document.createElement("div"); nm.className="habit-name"; nm.textContent=h.name;
+      var sk=document.createElement("div"); sk.className="streak";
+      var s=streak(h.id);
+      if(s>0){ sk.textContent="🔥 "+s; } else { var ns=document.createElement("span"); ns.className="nostreak"; ns.textContent="–"; sk.appendChild(ns); }
+      th.appendChild(nm); th.appendChild(sk); htr.appendChild(th);
+    });
+    thead.appendChild(htr);
+
+    var dim=daysInMonth(view.y,view.m), tStr=todayStr(), tOnly=todayObj().getTime();
+    for(var day=1; day<=dim; day++){
+      var ds=dateStr(view.y,view.m,day);
+      var dObj=new Date(view.y,view.m,day); dObj.setHours(0,0,0,0);
+      var wd=dObj.getDay();
+      var tr=document.createElement("tr"); if(ds===tStr) tr.className="today";
+      var dc=document.createElement("th"); dc.className="daycell"+((wd===0||wd===6)?" weekend":"");
+      var dn=document.createElement("span"); dn.className="dnum"; dn.textContent=day;
+      var dw=document.createElement("span"); dw.className="dwd"; dw.textContent=WD[wd];
+      dc.appendChild(dn); dc.appendChild(dw); tr.appendChild(dc);
+      var isFutureDay=dObj.getTime()>tOnly;
+      state.habits.forEach(function(h){
+        var tdc=document.createElement("td"); tdc.className="cell"+(isFutureDay?" future":"");
+        var btn=document.createElement("button");
+        btn.className="check"+(isChecked(ds,h.id)?" done":"");
+        btn.setAttribute("aria-label", h.name+" on "+ds);
+        btn.setAttribute("aria-pressed", isChecked(ds,h.id)?"true":"false");
+        (function(ds,hid){ btn.addEventListener("click", function(){ toggle(ds,hid); render(); }); })(ds,h.id);
+        tdc.appendChild(btn); tr.appendChild(tdc);
+      });
+      tbody.appendChild(tr);
+    }
+  }
+
+  /* ---- Settings rendering ---- */
+  function renderHabitList(){
+    var ul=document.getElementById("habitList"); ul.innerHTML="";
+    state.habits.forEach(function(h,i){
+      var li=document.createElement("li"); li.className="habit-item";
+      var reorder=document.createElement("div"); reorder.className="reorder";
+      var up=document.createElement("button"); up.textContent="↑"; up.disabled=(i===0); up.setAttribute("aria-label","Move up");
+      var down=document.createElement("button"); down.textContent="↓"; down.disabled=(i===state.habits.length-1); down.setAttribute("aria-label","Move down");
+      up.addEventListener("click", function(){ if(i>0){ var t=state.habits[i-1]; state.habits[i-1]=state.habits[i]; state.habits[i]=t; save(); renderHabitList(); render(); } });
+      down.addEventListener("click", function(){ if(i<state.habits.length-1){ var t=state.habits[i+1]; state.habits[i+1]=state.habits[i]; state.habits[i]=t; save(); renderHabitList(); render(); } });
+      reorder.appendChild(up); reorder.appendChild(down);
+      var inp=document.createElement("input"); inp.className="rename"; inp.maxLength=40; inp.value=h.name;
+      inp.addEventListener("change", function(){ var v=inp.value.trim(); if(v){ h.name=v; save(); render(); } else { inp.value=h.name; } });
+      var del=document.createElement("button"); del.className="del"; del.textContent="✕"; del.setAttribute("aria-label","Delete habit");
+      del.addEventListener("click", function(){
+        if(state.habits.length<=1){ alert("Keep at least one habit."); return; }
+        if(confirm('Delete "'+h.name+'"? Its check history will be removed.')){
+          var id=h.id; state.habits=state.habits.filter(function(x){ return x.id!==id; });
+          for(var ds in state.checks){ if(state.checks[ds][id]){ delete state.checks[ds][id]; if(Object.keys(state.checks[ds]).length===0) delete state.checks[ds]; } }
+          save(); renderHabitList(); render();
+        }
+      });
+      li.appendChild(reorder); li.appendChild(inp); li.appendChild(del); ul.appendChild(li);
+    });
+  }
+  function renderSwatches(){
+    var wrap=document.getElementById("swatches"); wrap.innerHTML="";
+    ACCENTS.forEach(function(c){
+      var b=document.createElement("button"); b.className="swatch"+(c===state.accent?" sel":""); b.style.background=c; b.setAttribute("aria-label","Accent "+c);
+      b.addEventListener("click", function(){ state.accent=c; save(); render(); renderSwatches(); });
+      wrap.appendChild(b);
+    });
+  }
+  function renderSyncUI(){
+    var cf=document.getElementById("syncCode"); if(cf) cf.value=getSyncId();
+    var box=document.getElementById("syncStatus"); var txt=document.getElementById("syncStatusText"); var dot=document.getElementById("syncDot");
+    var label="Local only", cls="";
+    if(sync.error){ label="Sync error — check setup"; cls="error"; }
+    else if(sync.enabled && sync.connected){ label="Synced across devices"; cls="synced"; }
+    else if(sync.enabled){ label="Connecting…"; cls="connecting"; }
+    else { label="Local only (sync not set up)"; cls=""; }
+    if(box){ box.className="syncstatus"+(cls?" "+cls:""); }
+    if(txt){ txt.textContent=label; }
+    if(dot){ dot.className="syncdot"+(cls?" "+cls:""); dot.title=label; }
+  }
+
+  function addHabit(){ var inp=document.getElementById("newHabit"); var v=inp.value.trim(); if(!v) return; state.habits.push({id:uid(),name:v}); inp.value=""; save(); renderHabitList(); render(); }
+  function exportData(){
+    var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+    var url=URL.createObjectURL(blob); var a=document.createElement("a");
+    a.href=url; a.download="habit-tracker-backup-"+todayStr()+".json"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); },1000);
+  }
+  function importData(file){
+    var reader=new FileReader();
+    reader.onload=function(){
+      try{
+        var s=JSON.parse(reader.result);
+        if(!s||!Array.isArray(s.habits)||s.habits.length===0) throw new Error("bad");
+        var ns=defaultState();
+        ns.habits=s.habits.map(function(h){ return {id:h.id||uid(), name:String(h.name||"Habit")}; });
+        ns.checks=(s.checks&&typeof s.checks==="object")?s.checks:{};
+        ns.accent=s.accent||ACCENTS[0];
+        state=ns; save(); renderHabitList(); renderSwatches(); render(); alert("Backup imported.");
+      }catch(e){ alert("Sorry, that file could not be read."); }
+    };
+    reader.readAsText(file);
+  }
+  function resetMonth(){
+    if(!confirm("Clear all checks for "+MO[view.m]+" "+view.y+"?")) return;
+    var dim=daysInMonth(view.y,view.m);
+    for(var day=1; day<=dim; day++){ delete state.checks[dateStr(view.y,view.m,day)]; }
+    save(); render();
+  }
+
+  /* ---- Wiring ---- */
+  document.getElementById("prevMonth").addEventListener("click", function(){ view.m--; if(view.m<0){ view.m=11; view.y--; } render(); });
+  document.getElementById("nextMonth").addEventListener("click", function(){ view.m++; if(view.m>11){ view.m=0; view.y++; } render(); });
+  var overlay=document.getElementById("overlay");
+  document.getElementById("settingsBtn").addEventListener("click", function(){ renderHabitList(); renderSwatches(); renderSyncUI(); overlay.classList.remove("hidden"); });
+  document.getElementById("closePanel").addEventListener("click", function(){ overlay.classList.add("hidden"); });
+  overlay.addEventListener("click", function(e){ if(e.target===overlay) overlay.classList.add("hidden"); });
+  document.getElementById("addHabit").addEventListener("click", addHabit);
+  document.getElementById("newHabit").addEventListener("keydown", function(e){ if(e.key==="Enter") addHabit(); });
+  document.getElementById("exportBtn").addEventListener("click", exportData);
+  document.getElementById("importBtn").addEventListener("click", function(){ document.getElementById("importFile").click(); });
+  document.getElementById("importFile").addEventListener("change", function(e){ if(e.target.files[0]) importData(e.target.files[0]); e.target.value=""; });
+  document.getElementById("resetMonth").addEventListener("click", resetMonth);
+  document.getElementById("copyCode").addEventListener("click", function(){
+    var code=getSyncId();
+    function done(){ var b=document.getElementById("copyCode"); var o=b.textContent; b.textContent="Copied"; setTimeout(function(){ b.textContent=o; },1200); }
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(code).then(done, function(){ fallback(); }); } else { fallback(); }
+    function fallback(){ var f=document.getElementById("syncCode"); f.removeAttribute("readonly"); f.select(); try{ document.execCommand("copy"); }catch(e){} f.setAttribute("readonly","readonly"); done(); }
+  });
+  document.getElementById("usePair").addEventListener("click", function(){
+    var v=document.getElementById("pairCode").value.trim();
+    if(!v){ return; }
+    if(confirm("Pair this device with that code? This device will load the shared data for that code.")){
+      document.getElementById("pairCode").value=""; setSyncId(v);
+    }
+  });
+
+  render();
+
+  /* ---- Public bridge for the Firebase module ---- */
+  return {
+    getState: function(){ return state; },
+    getSyncId: getSyncId,
+    onLocalChange: function(fn){ if(typeof fn==="function") changeCbs.push(fn); },
+    onSyncIdChange: function(fn){ syncIdChangeCb=fn; },
+    applyRemote: function(remote){
+      if(!remote||!Array.isArray(remote.habits)||remote.habits.length===0) return;
+      applyingRemote=true;
+      state=remote; if(!state.checks) state.checks={}; if(!state.accent) state.accent=ACCENTS[0];
+      persistLocal();
+      render();
+      if(!document.getElementById("overlay").classList.contains("hidden")){ renderHabitList(); renderSwatches(); }
+      renderSyncUI();
+      applyingRemote=false;
+    },
+    setStatus: function(s){ if(s){ if("enabled" in s) sync.enabled=s.enabled; if("connected" in s) sync.connected=s.connected; if("error" in s) sync.error=s.error; } renderSyncUI(); }
+  };
+})();
+</script>
+
+<!-- ============================ FIREBASE SYNC (optional) ============================
+     Paste your Firebase config between the braces below (from the Firebase console).
+     Until you do, the app simply runs locally. Setup guide came with this file.
+================================================================================= -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  // ▼▼▼ PASTE YOUR FIREBASE CONFIG HERE ▼▼▼
+  const firebaseConfig = {
+    apiKey: "AIzaSyC_geNahpFZxSg2BbkkRQCKfyPbx0qwgoU",
+    authDomain: "habit-tracker-7514d.firebaseapp.com",
+    projectId: "habit-tracker-7514d",
+    storageBucket: "habit-tracker-7514d.firebasestorage.app",
+    messagingSenderId: "466461757277",
+    appId: "1:466461757277:web:c6767d483ddc3c595722b4"
+  };
+  // ▲▲▲ PASTE YOUR FIREBASE CONFIG HERE ▲▲▲
+
+  const Sync = window.HabitSync;
+  const looksConfigured = firebaseConfig.projectId && firebaseConfig.projectId.indexOf("PASTE_") !== 0 && firebaseConfig.apiKey.indexOf("PASTE_") !== 0;
+
+  if (!looksConfigured) {
+    Sync.setStatus({ enabled:false, connected:false, error:null });
+  } else {
+    try {
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+      Sync.setStatus({ enabled:true, connected:false, error:null });
+
+      let unsub = null, writeTimer = null, seeding = false;
+
+      function ref(id){ return doc(db, "trackers", id); }
+
+      function pushNow(){
+        const id = Sync.getSyncId();
+        return setDoc(ref(id), { state: JSON.stringify(Sync.getState()), updatedAt: Date.now() })
+          .catch(err => Sync.setStatus({ error: String(err && err.message || err) }));
+      }
+
+      function connect(id){
+        if (unsub) { unsub(); unsub = null; }
+        unsub = onSnapshot(ref(id),
+          snap => {
+            Sync.setStatus({ connected:true, error:null });
+            if (snap.exists()) {
+              const d = snap.data();
+              if (d && d.state) { try { Sync.applyRemote(JSON.parse(d.state)); } catch(e){} }
+            } else if (!seeding) {
+              seeding = true;            // no shared data yet for this code → seed it from this device
+              pushNow().finally(()=>{ seeding = false; });
+            }
+          },
+          err => Sync.setStatus({ connected:false, error: String(err && err.message || err) })
+        );
+      }
+
+      // Push local edits up (debounced)
+      Sync.onLocalChange(function(){
+        clearTimeout(writeTimer);
+        writeTimer = setTimeout(pushNow, 400);
+      });
+      // Re-point when the user pairs with a different code
+      Sync.onSyncIdChange(function(id){ connect(id); });
+
+      connect(Sync.getSyncId());
+    } catch (err) {
+      Sync.setStatus({ enabled:true, connected:false, error: String(err && err.message || err) });
+    }
+  }
+</script>
+</body>
+</html>
